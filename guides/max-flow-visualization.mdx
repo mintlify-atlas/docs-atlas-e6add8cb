@@ -1,0 +1,116 @@
+---
+title: Max-flow visualization
+description: Understand what happens when you run the Ford-Fulkerson algorithm in NetworkFlux — how the residual graph is displayed, what the lamp icon means, and how to interpret the final result.
+---
+
+After generating a graph, click **"Verificar Fluxo Máximo"** (Check maximum flow) to start the Ford-Fulkerson algorithm. The app computes the maximum flow from the source `s` to the sink `t` using the **Edmonds-Karp variant** (BFS to find shortest augmenting paths).
+
+## What happens when you start
+
+1. The `verifyMaxFlux` function is called with the current JSON input and an initial step counter of `0`.
+2. The algorithm begins finding augmenting paths in the residual graph.
+3. The canvas updates to show the **residual graph state** after each augmenting path.
+4. The step-by-step navigation buttons replace the single **"Verificar Fluxo Máximo"** button.
+
+<Note>The step-by-step buttons (**"Voltar Passo"** / **"Andar Passo"**) appear immediately after you click **"Verificar Fluxo Máximo"**. You are already in step-by-step mode from that point onward. See [Step-by-step mode](/guides/step-by-step-mode) for details on navigating steps.</Note>
+
+## The residual graph
+
+After each augmenting path, the canvas displays the **residual graph** — the graph that remains after subtracting the flow assigned along that path from each edge's capacity, and adding the corresponding reverse capacity.
+
+### How to read residual edge labels
+
+Each edge label shows the **remaining capacity** on that edge in the residual graph:
+
+- A label of `0` means that edge is saturated — no more flow can be pushed through it.
+- A label greater than `0` means that capacity remains available.
+- A reverse edge with a positive label represents flow that can be "cancelled" (a back-edge in the residual graph).
+
+Edges retain the same animated pink style throughout the algorithm. Saturated edges still appear on the canvas; their label simply drops to `0`.
+
+## The lamp icon
+
+The sink node `t` displays a lamp icon whose state reflects the relationship between the **computed max flow** and the **expected max flow** you entered before generating the graph:
+
+| State | Icon | Condition |
+|---|---|---|
+| Lamp off | Dark lamp | Computed max flow is **less than** the expected value |
+| Lamp on | Lit lamp | Computed max flow **equals or exceeds** the expected value |
+
+The lamp updates each time the canvas re-renders (after each step).
+
+## When the algorithm finishes
+
+When Ford-Fulkerson has exhausted all augmenting paths, the `verifyMaxFlux` function returns `finished: true`. The app then:
+
+1. Shows an alert:
+   ```
+   O Fluxo Máximo é: {maxFlow}
+   ```
+   *(Translation: "The Maximum Flow is: {maxFlow}")*
+2. Resets `verifyMaxFluxStarted` to `false` and `stepStop` to `-1`.
+3. Re-renders the canvas with the **original initial graph** (before any flow was applied).
+4. The **"Verificar Fluxo Máximo"** button reappears, replacing the step navigation buttons.
+
+<Tip>After the alert closes, the canvas shows your original graph again — not the final residual state. This makes it easy to start a new computation run immediately.</Tip>
+
+## Worked example — 4-node graph
+
+Using the input:
+
+```json
+[[0,10,10,0],[0,0,5,10],[0,0,0,10],[0,0,0,0]]
+```
+
+With **"Fluxo Máximo esperado"** set to `20`.
+
+### Initial graph
+
+| Edge | Capacity |
+|------|----------|
+| s → 1 | 10 |
+| s → 2 | 10 |
+| 1 → 2 | 5 |
+| 1 → t | 10 |
+| 2 → t | 10 |
+
+### Augmenting path 1: s → 1 → t
+
+BFS finds the shortest path `s → 1 → t`. Bottleneck capacity = `min(10, 10) = 10`.
+
+After pushing 10 units:
+
+| Edge | Residual capacity |
+|------|-------------------|
+| s → 1 | 0 (saturated) |
+| 1 → s | 10 (back-edge) |
+| 1 → t | 0 (saturated) |
+| t → 1 | 10 (back-edge) |
+| s → 2, 1 → 2, 2 → t | unchanged |
+
+### Augmenting path 2: s → 2 → t
+
+BFS finds `s → 2 → t`. Bottleneck = `min(10, 10) = 10`.
+
+After pushing 10 more units, total flow = **20**.
+
+### Result
+
+No more augmenting paths exist. The alert reads:
+
+```
+O Fluxo Máximo é: 20
+```
+
+Because `20 >= 20` (expected value), the sink node lamp turns **on**.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Step-by-step mode" icon="forward-step" href="/guides/step-by-step-mode">
+    Navigate individual edge updates to understand the algorithm at the finest level of detail.
+  </Card>
+  <Card title="Input format" icon="file-code" href="/guides/input-format">
+    Try a different graph structure to explore other flow scenarios.
+  </Card>
+</CardGroup>

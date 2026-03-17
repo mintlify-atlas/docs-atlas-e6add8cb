@@ -1,0 +1,202 @@
+---
+title: Ford-Fulkerson algorithm
+description: How NetworkFlux iteratively finds augmenting paths using BFS (Edmonds-Karp variant) to compute maximum flow, with a step-by-step trace on the 4-node example.
+---
+
+Ford-Fulkerson is an iterative method for computing maximum flow. It works by repeatedly finding a path from source `s` to sink `t` through which more flow can be pushed — called an **augmenting path** — and increasing flow along that path until no such path exists.
+
+NetworkFlux uses the **Edmonds-Karp variant**: augmenting paths are found using Breadth-First Search (BFS), which always selects the shortest path (fewest edges) first. This choice gives a deterministic, polynomial-time guarantee.
+
+## The residual graph
+
+The algorithm does not operate on the original graph directly. Instead it maintains a **residual graph** (`rGraph`) that tracks the remaining capacity available on each edge.
+
+At the start, `rGraph` is an exact copy of the original capacity matrix:
+
+```typescript
+const rGraph = new Array(V);
+for (u = 0; u < V; u++) {
+  rGraph[u] = new Array(V);
+  for (v = 0; v < V; v++)
+    rGraph[u][v] = graph[u][v];  // copy original capacities
+}
+```
+
+After each augmenting path is found and a flow of `path_flow` is pushed along it:
+
+- **Forward edge** `(u → v)`: residual capacity decreases — `rGraph[u][v] -= path_flow`
+- **Backward edge** `(v → u)`: residual capacity increases — `rGraph[v][u] += path_flow`
+
+The backward edge represents the ability to "undo" previously routed flow, which is essential for the algorithm to find the globally optimal solution rather than a locally greedy one.
+
+<Info>A backward edge does not need to exist in the original graph. It is always present in the residual graph with an initial capacity of 0, growing only as flow is pushed in the forward direction.</Info>
+
+## BFS path finding
+
+Each iteration calls `breadthFirstSearch` to find a path from `s` to `t` in the current residual graph. BFS explores edges level by level, guaranteeing the shortest (minimum-hop) augmenting path.
+
+```typescript
+function breadthFirstSearch(
+  rGraph: number[][], s: number, t: number,
+  parent: number[], V: number
+): boolean {
+  const visited = new Array(V).fill(false);
+  const queue: number[] = [s];
+  visited[s] = true;
+  parent[s] = -1;
+
+  while (queue.length !== 0) {
+    const u = queue.shift()!;
+    for (let v = 0; v < V; v++) {
+      if (!visited[v] && rGraph[u][v] > 0) {  // edge exists in residual graph
+        if (v === t) {
+          parent[v] = u;
+          return true;  // path found
+        }
+        queue.push(v);
+        parent[v] = u;
+        visited[v] = true;
+      }
+    }
+  }
+  return false;  // no path from s to t
+}
+```
+
+The `parent` array records the predecessor of each visited node, allowing the full path to be reconstructed by walking backwards from `t` to `s`.
+
+## The main loop
+
+Once a path is found, the algorithm determines the **bottleneck capacity** — the minimum residual capacity along the path — and pushes that much flow:
+
+```typescript
+while (breadthFirstSearch(rGraph, s, t, parent, V)) {
+  // Find bottleneck
+  let path_flow = Number.MAX_VALUE;
+  for (v = t; v !== s; v = parent[v]) {
+    u = parent[v];
+    path_flow = Math.min(path_flow, rGraph[u][v]);
+  }
+
+  // Update residual capacities
+  for (v = t; v !== s; v = parent[v]) {
+    u = parent[v];
+    rGraph[u][v] -= path_flow;  // consume forward capacity
+    rGraph[v][u] += path_flow;  // create backward capacity
+  }
+
+  max_flow += path_flow;
+}
+```
+
+## Step-by-step trace: the 4-node example
+
+Input matrix: `[[0,10,10,0],[0,0,5,10],[0,0,0,10],[0,0,0,0]]`
+
+Initial residual graph (same as input):
+
+```
+     s   1   2   t
+s  [ 0, 10, 10,  0 ]
+1  [ 0,  0,  5, 10 ]
+2  [ 0,  0,  0, 10 ]
+t  [ 0,  0,  0,  0 ]
+```
+
+<Steps>
+  <Step title="Iteration 1: BFS finds s → 1 → t">
+    BFS explores from `s`: it reaches node `1` via edge `s → 1` (capacity 10), then reaches `t` via edge `1 → t` (capacity 10).
+
+    Path: `s → 1 → t`
+    Bottleneck: `min(10, 10) = 10`
+
+    After update:
+    - `rGraph[s][1]` = 10 − 10 = **0**
+    - `rGraph[1][s]` = 0 + 10 = **10** (backward)
+    - `rGraph[1][t]` = 10 − 10 = **0**
+    - `rGraph[t][1]` = 0 + 10 = **10** (backward)
+
+    `max_flow = 10`
+  </Step>
+
+  <Step title="Iteration 2: BFS finds s → 2 → t">
+    Edge `s → 1` is now exhausted (residual = 0). BFS finds `s → 2` (capacity 10) then `2 → t` (capacity 10).
+
+    Path: `s → 2 → t`
+    Bottleneck: `min(10, 10) = 10`
+
+    After update:
+    - `rGraph[s][2]` = 10 − 10 = **0**
+    - `rGraph[2][s]` = 0 + 10 = **10** (backward)
+    - `rGraph[2][t]` = 10 − 10 = **0**
+    - `rGraph[t][2]` = 0 + 10 = **10** (backward)
+
+    `max_flow = 20`
+  </Step>
+
+  <Step title="Iteration 3: BFS finds no path — algorithm terminates">
+    All edges out of `s` are exhausted. BFS returns `false`. The loop ends.
+
+    Final residual graph:
+
+    ```
+         s   1   2   t
+    s  [ 0,  0,  0,  0 ]
+    1  [10,  0,  5,  0 ]
+    2  [10,  0,  0,  0 ]
+    t  [ 0, 10, 10,  0 ]
+    ```
+
+    Maximum flow = **20**
+  </Step>
+</Steps>
+
+## The `stepStop` parameter
+
+NetworkFlux supports stepping through the algorithm one edge-update at a time. The `stepStop` parameter tells `fordFulkerson` to pause and return after a specific number of edge updates (each forward + backward update pair increments the internal `currentStep` counter).
+
+```typescript
+export function verifyMaxFlux(data, stepStop?) {
+  let jsonData = data;
+  try { jsonData = JSON.parse(data); } catch(e) { /* empty */ }
+  return fordFulkerson(jsonData, 0, jsonData.length - 1, jsonData.length, stepStop);
+}
+```
+
+When the step counter reaches `stepStop`, the function returns early:
+
+```typescript
+if (stepStop !== undefined && stepStop !== null && stepStop === currentStep)
+  return { maxFlow: max_flow, rGraph, finished: false };
+```
+
+### Return value shape
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `maxFlow` | `number` | Flow accumulated so far (may be partial if `finished: false`) |
+| `rGraph` | `number[][]` | Current state of the residual graph |
+| `finished` | `boolean` | `true` when all augmenting paths are exhausted; `false` when paused at a step |
+
+<Warning>When `finished` is `false`, `maxFlow` reflects only the flow accumulated up to the paused step — it is not the final maximum flow. The UI uses this to render the intermediate residual graph state without displaying the final result.</Warning>
+
+## Time complexity
+
+The Edmonds-Karp variant runs in **O(VE²)** time:
+
+- Each BFS runs in O(V + E) = O(VE) for a dense adjacency matrix.
+- The number of augmenting paths is bounded by O(VE).
+- Combined: O(VE) paths × O(VE) per BFS = **O(V²E)** in the general case, commonly stated as **O(VE²)** when edges dominate.
+
+<Note>For the dense adjacency matrix representation used here, E can be as large as V², making the practical complexity O(V⁵) in the worst case. The app is designed for small educational graphs where this is not a concern.</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Graph representation" icon="table" href="/concepts/graph-representation">
+    Understand the adjacency matrix format and residual graph data structure in detail.
+  </Card>
+  <Card title="Network flow" icon="diagram-project" href="/concepts/network-flow">
+    Review the foundational concepts: source, sink, capacity, and conservation constraints.
+  </Card>
+</CardGroup>

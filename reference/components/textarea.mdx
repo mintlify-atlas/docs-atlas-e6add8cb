@@ -1,0 +1,80 @@
+---
+title: 'TextArea'
+description: 'A styled textarea component that wraps the native HTML textarea element.'
+---
+
+The `TextArea` component renders a native `<textarea>` element with the `textarea` CSS class applied. It forwards all standard HTML textarea attributes via props spread.
+
+<Note>
+  The component is exported as `TextArea` (capital A), not `Textarea`.
+</Note>
+
+## Props
+
+<ParamField body="value" type="string | number | readonly string[]">
+  Controlled value of the textarea.
+</ParamField>
+
+<ParamField body="onChange" type="React.ChangeEventHandler<HTMLTextAreaElement>">
+  Handler called when the textarea value changes.
+</ParamField>
+
+<ParamField body="rows" type="number">
+  Number of visible text rows.
+</ParamField>
+
+<ParamField body="cols" type="number">
+  Visible width of the textarea in average character widths.
+</ParamField>
+
+<ParamField body="placeholder" type="string">
+  Placeholder text displayed when the textarea is empty.
+</ParamField>
+
+<ParamField body="disabled" type="boolean" default="false">
+  When `true`, the textarea is non-interactive and visually disabled.
+</ParamField>
+
+<ParamField body="style" type="React.CSSProperties">
+  Inline styles to apply to the textarea element.
+</ParamField>
+
+<Note>
+  `TextArea` extends `React.TextareaHTMLAttributes<HTMLTextAreaElement>`, so any native HTML textarea attribute — such as `readOnly`, `maxLength`, `wrap`, or `autoComplete` — is also accepted.
+</Note>
+
+## Usage
+
+### JSON input (as used in the app)
+
+Used in NetworkFlux to accept the JSON adjacency matrix:
+
+```tsx
+<TextArea
+  value={jsonData}
+  onChange={onJsonDataTextAreaChange}
+  style={{ width: '500px' }}
+  rows={10}
+/>
+```
+
+### With controlled value and onChange
+
+```tsx
+const [text, setText] = useState('');
+
+<TextArea
+  value={text}
+  onChange={(e) => setText(e.target.value)}
+  rows={5}
+  placeholder="Enter text here..."
+/>
+```
+
+<Tip>
+  Because the component spreads `...props` onto the underlying `<textarea>`, any native textarea attribute works without needing to modify the component source.
+</Tip>
+
+## CSS
+
+The component applies the `textarea` class from `TextAreaStyles.css`. Override or extend styles by passing an additional `className` or inline `style` prop.

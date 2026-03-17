@@ -1,0 +1,157 @@
+---
+title: Input format
+description: Learn the JSON adjacency matrix format required by NetworkFlux, understand all constraints, and avoid common mistakes.
+---
+
+NetworkFlux accepts a directed weighted graph encoded as a **2D JSON array** (adjacency matrix). Each cell `matrix[i][j]` holds the capacity of the edge from node `i` to node `j`. A value of `0` means no edge exists between those two nodes.
+
+## Structure
+
+The input is a square matrix with `n` rows and `n` columns, where `n` is the total number of nodes.
+
+```json
+[
+  [row_0_col_0, row_0_col_1, ..., row_0_col_n],
+  [row_1_col_0, row_1_col_1, ..., row_1_col_n],
+  ...
+  [row_n_col_0, row_n_col_1, ..., row_n_col_n]
+]
+```
+
+| Property | Rule |
+|---|---|
+| Shape | Square — `n` rows and `n` columns |
+| Minimum size | `2 × 2` (one source, one sink) |
+| Cell values | Non-negative integers (capacities) |
+| Diagonal | Must be `0` — self-loops are not supported |
+| Node 0 | Always the **source** node, labeled `s` |
+| Node `n-1` | Always the **sink** node, labeled `t` |
+| Intermediate nodes | Labeled by their index (`1`, `2`, …) |
+
+<Note>The matrix must be valid JSON. Trailing commas, single quotes, or comments will cause a parse error and the app will show a "Json inválido" alert.</Note>
+
+## Examples
+
+<Tabs>
+  <Tab title="2-node (minimal)">
+    The smallest valid graph — a single edge directly from source to sink:
+
+    ```json
+    [[0,5],[0,0]]
+    ```
+
+    | From | To | Capacity |
+    |------|----|----------|
+    | s (0) | t (1) | 5 |
+
+    <Tip>Set **"Fluxo Máximo esperado"** to `5` for this graph. The computed maximum flow equals the single edge capacity.</Tip>
+  </Tab>
+
+  <Tab title="4-node">
+    A classic 4-node example with two parallel paths from source to sink:
+
+    ```json
+    [[0,10,10,0],[0,0,5,10],[0,0,0,10],[0,0,0,0]]
+    ```
+
+    | From | To | Capacity |
+    |------|----|----------|
+    | s (0) | node 1 | 10 |
+    | s (0) | node 2 | 10 |
+    | node 1 | node 2 | 5 |
+    | node 1 | t (3) | 10 |
+    | node 2 | t (3) | 10 |
+
+    The maximum flow for this graph is **20**. Set **"Fluxo Máximo esperado"** to `20`.
+  </Tab>
+
+  <Tab title="6-node (Cormen)">
+    The canonical example from *Introduction to Algorithms* (Cormen et al.), chapter on maximum flow:
+
+    ```json
+    [[0,16,13,0,0,0],[0,0,10,12,0,0],[0,4,0,0,14,0],[0,0,9,0,0,20],[0,0,0,7,0,4],[0,0,0,0,0,0]]
+    ```
+
+    Expanded for readability:
+
+    ```json
+    [
+      [0, 16, 13,  0,  0,  0],
+      [0,  0, 10, 12,  0,  0],
+      [0,  4,  0,  0, 14,  0],
+      [0,  0,  9,  0,  0, 20],
+      [0,  0,  0,  7,  0,  4],
+      [0,  0,  0,  0,  0,  0]
+    ]
+    ```
+
+    The maximum flow for this graph is **23**. Set **"Fluxo Máximo esperado"** to `23`.
+  </Tab>
+</Tabs>
+
+## The "Expected max flow" field
+
+The **"Fluxo Máximo esperado"** (Expected max flow) number input controls the sink node's lamp icon:
+
+| Condition | Sink icon |
+|---|---|
+| Computed max flow is less than expected value | Lamp off (dark) |
+| Computed max flow meets or exceeds expected value | Lamp on (lit) |
+
+This field has no effect on the algorithm itself — it only drives the visual indicator. You must enter a value before generating the graph; leaving it empty triggers a "Fluxo máximo esperado inválido" alert.
+
+<Info>If you do not know the expected max flow in advance, enter any positive integer. You can observe the actual computed value in the alert shown when the algorithm finishes, then regenerate the graph with the correct expected value.</Info>
+
+## Common mistakes
+
+<AccordionGroup>
+  <Accordion title="Non-square matrix">
+    Every row must have exactly `n` values where `n` is also the number of rows. A matrix with rows of unequal length is not a valid adjacency matrix.
+
+    ```json
+    // Invalid — row 0 has 3 columns, row 1 has 2
+    [[0,10,5],[0,0]]
+    ```
+  </Accordion>
+
+  <Accordion title="Invalid JSON">
+    The value in the text area must parse as valid JSON. Common syntax errors:
+
+    - Trailing commas: `[[0,10,],...]`
+    - Single quotes instead of double: `'[[0,10]]'`
+    - Missing outer brackets: `[0,10],[0,0]`
+
+    The app shows a **"Json inválido"** alert and does not render the graph.
+  </Accordion>
+
+  <Accordion title="Non-zero diagonal (self-loops)">
+    The diagonal values `matrix[i][i]` must all be `0`. A non-zero diagonal entry represents a self-loop, which is not meaningful in a flow network.
+
+    ```json
+    // Invalid — node 1 has a self-loop of capacity 3
+    [[0,10,0],[0,3,5],[0,0,0]]
+    //           ^
+    ```
+  </Accordion>
+
+  <Accordion title="Negative capacities">
+    All capacity values must be non-negative integers. Negative values are not valid edge capacities in a flow network and will produce incorrect algorithm output.
+  </Accordion>
+
+  <Accordion title="Fewer than 2 nodes">
+    The minimum valid matrix is `2 × 2`, representing one source and one sink. A `1 × 1` matrix has no edges and no meaningful flow computation.
+  </Accordion>
+</AccordionGroup>
+
+<Warning>Always validate your JSON before pasting it into the app. Use a JSON linter or your browser's developer console (`JSON.parse(yourString)`) to catch syntax errors ahead of time.</Warning>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Generating graphs" icon="diagram-project" href="/guides/generating-graphs">
+    Learn how to render your graph on the canvas after entering the input.
+  </Card>
+  <Card title="Max-flow visualization" icon="gauge-max" href="/guides/max-flow-visualization">
+    Understand what the algorithm shows while it runs.
+  </Card>
+</CardGroup>

@@ -1,0 +1,171 @@
+---
+title: Graph representation
+description: How NetworkFlux encodes a flow network as an adjacency matrix, maintains a residual graph, and maps node indices to visual positions on the canvas.
+---
+
+NetworkFlux represents flow networks using a **2D adjacency matrix** — a square array of numbers where each value is an edge capacity. This format is both the input you provide and the internal structure the algorithm operates on.
+
+## The adjacency matrix
+
+An adjacency matrix `matrix` of size `N × N` encodes a graph with `N` nodes:
+
+- `matrix[i][j]` = capacity of the directed edge from node `i` to node `j`
+- `0` means no edge exists between `i` and `j`
+- The matrix is **not** required to be symmetric — edges are directed
+
+### Reading a matrix
+
+```json
+[[0,10,10,0],[0,0,5,10],[0,0,0,10],[0,0,0,0]]
+```
+
+Read this as a table where rows are source nodes and columns are destination nodes:
+
+|   | s (0) | 1 | 2 | t (3) |
+|---|-------|---|---|-------|
+| **s (0)** | 0 | 10 | 10 | 0 |
+| **1** | 0 | 0 | 5 | 10 |
+| **2** | 0 | 0 | 0 | 10 |
+| **t (3)** | 0 | 0 | 0 | 0 |
+
+Edges present in this graph:
+
+| Edge | Capacity |
+|------|----------|
+| s → 1 | 10 |
+| s → 2 | 10 |
+| 1 → 2 | 5 |
+| 1 → t | 10 |
+| 2 → t | 10 |
+
+### Writing a matrix
+
+To create your own graph:
+
+1. Decide on the number of nodes `N`. The matrix must be `N × N`.
+2. Node `0` is always the source (`s`). Node `N-1` is always the sink (`t`).
+3. Set `matrix[i][j]` to the desired capacity for each edge `i → j`.
+4. Set `matrix[i][j] = 0` for any pair with no edge.
+5. Encode the result as a JSON array of arrays.
+
+```json
+[[0,16,13,0,0,0],[0,0,10,12,0,0],[0,4,0,0,14,0],[0,0,9,0,0,20],[0,0,0,7,0,4],[0,0,0,0,0,0]]
+```
+
+This is a 6-node graph (`N = 6`): `matrix[0]` through `matrix[5]`, with node `0` as source and node `5` as sink.
+
+<Warning>The matrix must be square — every row must have exactly `N` entries. A malformed matrix will cause the algorithm to produce incorrect results or throw a runtime error.</Warning>
+
+## Node labels and indices
+
+| Index | Label | Role |
+|-------|-------|------|
+| 0 | `s` | Source — always index 0 |
+| 1 … N-2 | integer index | Intermediate nodes |
+| N-1 | `t` | Sink — always last index |
+
+<Note>The app does not support custom node labels. Node identity is determined entirely by array index. The source and sink are distinguished only by their position in the matrix.</Note>
+
+## The residual graph
+
+The Ford-Fulkerson algorithm never modifies the original capacity matrix. Instead it operates on a **residual graph** (`rGraph`), initialized as a copy of the input:
+
+```typescript
+const rGraph = new Array(V);
+for (u = 0; u < V; u++) {
+  rGraph[u] = new Array(V);
+  for (v = 0; v < V; v++)
+    rGraph[u][v] = graph[u][v];  // full copy
+}
+```
+
+### How the residual graph updates
+
+Each time flow `path_flow` is pushed along an augmenting path edge `(u, v)`:
+
+```typescript
+rGraph[u][v] -= path_flow;  // reduce forward capacity
+rGraph[v][u] += path_flow;  // increase backward capacity
+```
+
+**Forward edge** `(u → v)`: `rGraph[u][v]` represents the remaining capacity available — how much more flow can still be pushed through this edge. It starts at the original capacity and decreases as flow is routed.
+
+**Backward edge** `(v → u)`: `rGraph[v][u]` represents how much flow can be "cancelled" or rerouted away from this edge. It starts at 0 and grows as flow is pushed in the forward direction.
+
+### Example: residual graph evolution
+
+Starting from `[[0,10,10,0],[0,0,5,10],[0,0,0,10],[0,0,0,0]]`, after pushing 10 units along `s → 1 → t`:
+
+<CodeGroup>
+
+```json Before (initial)
+[
+  [0, 10, 10,  0],
+  [0,  0,  5, 10],
+  [0,  0,  0, 10],
+  [0,  0,  0,  0]
+]
+```
+
+```json After s→1→t (path_flow = 10)
+[
+  [ 0,  0, 10,  0],
+  [10,  0,  5,  0],
+  [ 0,  0,  0, 10],
+  [ 0, 10,  0,  0]
+]
+```
+
+</CodeGroup>
+
+The `rGraph[1][0] = 10` backward edge and `rGraph[3][1] = 10` backward edge are now available for the algorithm to undo this routing if needed to find a better global solution.
+
+## Bidirectional edges
+
+If the original graph has edges in **both directions** between nodes `u` and `v` (i.e., both `matrix[u][v] > 0` and `matrix[v][u] > 0`), both are initialized in `rGraph` with their respective capacities. The forward/backward update mechanics still apply — each direction's residual capacity is tracked independently.
+
+<Tip>In the visual canvas, bidirectional edges are rendered with a curve offset on one of the two arrows so they remain distinct and readable.</Tip>
+
+## Visual layout rules
+
+Node positions on the React Flow canvas are computed by `generateNodesAndEdges` based purely on the node's index and the total number of nodes.
+
+| Node | `x` position | `y` position |
+|------|-------------|-------------|
+| Source (index 0) | `0` | `125` |
+| Intermediate, even index | Advances every 2 nodes | `0` (top row) |
+| Intermediate, odd index | Same column as previous even | `250` (bottom row) |
+| Sink (last index) | Rightmost column | `125` |
+
+The horizontal position increments once per **pair** of intermediate nodes, placing one node at the top and one at the bottom of each column. This produces a clean left-to-right flow layout:
+
+```
+        [1]         [3]
+s(0) →              → t(N-1)
+        [2]         [4]
+```
+
+### Node data structure
+
+Each node passed to React Flow carries the following data fields:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `label` | `string` | Display label: `"s"`, `"t"`, or the integer index as a string |
+| `connections` | `number[]` | Indices of nodes this node has outgoing edges to |
+| `reverseConnections` | `number[]` | Indices of nodes with incoming edges to this node |
+| `maxFlow` | `number` | Maximum flow value computed for this node (used for sink lamp state) |
+| `maxFlowExpected` | `number` | Expected max flow entered by the user (used for sink lamp comparison) |
+
+<Note>The `maxFlow` and `maxFlowExpected` fields are only meaningful on the sink node (`t`). The lamp icon lights up when `maxFlow >= maxFlowExpected`.</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Ford-Fulkerson algorithm" icon="arrow-right" href="/concepts/ford-fulkerson">
+    See how the residual graph is used to find augmenting paths and compute maximum flow.
+  </Card>
+  <Card title="Network flow" icon="diagram-project" href="/concepts/network-flow">
+    Review what flow networks are and why maximum flow matters.
+  </Card>
+</CardGroup>

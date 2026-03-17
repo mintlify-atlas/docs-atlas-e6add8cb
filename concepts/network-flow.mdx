@@ -1,0 +1,116 @@
+---
+title: Network flow
+description: Understand directed flow networks, key terminology, and what maximum flow means — the foundation of everything NetworkFlux computes.
+---
+
+A **network flow graph** is a directed graph where every edge carries a non-negative **capacity** — an upper bound on how much flow can pass through it. Flow travels from a designated **source** node to a designated **sink** node, obeying the limits imposed by edge capacities and the conservation constraint at every intermediate node.
+
+## Key terms
+
+<AccordionGroup>
+  <Accordion title="Source (s)">
+    The node where flow originates. In NetworkFlux, the source is always **index 0** and is labeled `s` with a server icon. It has no incoming flow requirement — it is a pure producer.
+  </Accordion>
+
+  <Accordion title="Sink (t)">
+    The node where flow is collected. The sink is always the **last index** in the adjacency matrix and is labeled `t` with a lamp icon. The lamp lights up when computed flow meets or exceeds the expected max flow you provide.
+  </Accordion>
+
+  <Accordion title="Capacity">
+    The maximum flow allowed on a directed edge. Represented as `matrix[i][j]` in the adjacency matrix input. A value of `0` means no edge exists between node `i` and node `j`.
+  </Accordion>
+
+  <Accordion title="Flow">
+    The actual amount of flow assigned to an edge. Flow on any edge must satisfy:
+    - **Capacity constraint**: `0 ≤ flow(u, v) ≤ capacity(u, v)`
+    - **Conservation constraint**: for every intermediate node, total incoming flow equals total outgoing flow.
+  </Accordion>
+
+  <Accordion title="Maximum flow">
+    The greatest total flow that can be pushed from `s` to `t` while respecting all edge capacities and the conservation constraint. This is the value NetworkFlux computes and displays.
+  </Accordion>
+</AccordionGroup>
+
+## The conservation constraint
+
+Every intermediate node (not the source or sink) must be flow-neutral: what flows in must flow out.
+
+```
+For every node v ≠ s, t:
+  Σ flow(u, v) = Σ flow(v, w)
+  (all incoming)   (all outgoing)
+```
+
+<Note>The source and sink are exempt — the source produces flow and the sink consumes it. The total flow leaving `s` equals the total flow arriving at `t`, which is the maximum flow value.</Note>
+
+## A concrete example
+
+Consider this 4-node network:
+
+```json
+[[0,10,10,0],[0,0,5,10],[0,0,0,10],[0,0,0,0]]
+```
+
+This adjacency matrix encodes the following edges:
+
+| From | To | Capacity |
+|------|----|----------|
+| s (node 0) | node 1 | 10 |
+| s (node 0) | node 2 | 10 |
+| node 1 | node 2 | 5 |
+| node 1 | t (node 3) | 10 |
+| node 2 | t (node 3) | 10 |
+
+The maximum flow for this graph is **20**: 10 units travel via `s → 1 → t` and 10 units travel via `s → 2 → t`. The edge `1 → 2` (capacity 5) is never needed for the optimal solution.
+
+```mermaid
+flowchart LR
+    s((s)) -- 10 --> n1((1))
+    s((s)) -- 10 --> n2((2))
+    n1((1)) -- 5 --> n2((2))
+    n1((1)) -- 10 --> t((t))
+    n2((2)) -- 10 --> t((t))
+```
+
+## Node layout in the app
+
+NetworkFlux positions nodes according to a fixed layout rule derived from the adjacency matrix size:
+
+| Node | Horizontal position | Vertical position |
+|------|--------------------|-----------------|
+| Source (index 0) | Leftmost column | Middle (`y = 125`) |
+| Intermediate nodes (even index) | Advance one column per pair | Top (`y = 0`) |
+| Intermediate nodes (odd index) | Same column as prior even | Bottom (`y = 250`) |
+| Sink (last index) | Rightmost column | Middle (`y = 125`) |
+
+This staggered layout prevents intermediate nodes from overlapping and keeps the directional flow from left to right visually clear.
+
+<Tip>Edges are rendered as animated pink lines. Bidirectional edges between the same pair of nodes are offset with a curve so they do not overlap.</Tip>
+
+## Real-world applications
+
+<Columns cols={2}>
+  <Card title="Network routing" icon="network-wired">
+    Model packet routing across a computer network where links have fixed bandwidth capacities.
+  </Card>
+  <Card title="Supply chains" icon="truck">
+    Determine the maximum throughput of goods from warehouses (sources) to distribution centers (sinks) along roads with limited capacity.
+  </Card>
+  <Card title="Bipartite matching" icon="shuffle">
+    Solve assignment problems — such as matching job applicants to open positions — by encoding them as a flow network where max flow equals the maximum matching.
+  </Card>
+  <Card title="Bandwidth allocation" icon="signal">
+    Calculate the maximum data throughput between two endpoints in a telecommunications network.
+  </Card>
+</Columns>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Ford-Fulkerson algorithm" icon="arrow-right" href="/concepts/ford-fulkerson">
+    Learn how NetworkFlux computes maximum flow iteratively using BFS-based augmenting paths.
+  </Card>
+  <Card title="Graph representation" icon="table" href="/concepts/graph-representation">
+    Understand the adjacency matrix format and how the residual graph is structured internally.
+  </Card>
+</CardGroup>

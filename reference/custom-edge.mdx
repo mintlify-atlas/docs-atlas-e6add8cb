@@ -1,0 +1,170 @@
+---
+title: 'CustomEdge'
+description: 'A ReactFlow edge component that renders bidirectional edges as offset quadratic bezier curves and displays edge capacity as a clickable label.'
+---
+
+`CustomEdge` is a custom ReactFlow edge type that automatically detects bidirectional edge pairs and renders them as offset quadratic bezier curves to prevent visual overlap. Unidirectional edges render as standard bezier curves. The edge capacity is displayed as an HTML button overlay via `EdgeLabelRenderer`.
+
+Register this component in the `edgeTypes` map passed to your `ReactFlow` instance:
+
+```typescript
+import { CustomEdge } from './pages/NetworkFlux/CustomEdge';
+
+const edgeTypes = {
+  customEdge: CustomEdge,
+};
+```
+
+## Props
+
+`CustomEdge` receives the standard ReactFlow `EdgeProps` object. The following fields are used:
+
+<ParamField path="id" type="string" required>
+  Unique edge identifier.
+</ParamField>
+
+<ParamField path="source" type="string" required>
+  ID of the source node. Used for bidirectional detection.
+</ParamField>
+
+<ParamField path="target" type="string" required>
+  ID of the target node. Used for bidirectional detection.
+</ParamField>
+
+<ParamField path="sourceX" type="number" required>
+  Pixel X coordinate of the edge's source handle.
+</ParamField>
+
+<ParamField path="sourceY" type="number" required>
+  Pixel Y coordinate of the edge's source handle.
+</ParamField>
+
+<ParamField path="targetX" type="number" required>
+  Pixel X coordinate of the edge's target handle.
+</ParamField>
+
+<ParamField path="targetY" type="number" required>
+  Pixel Y coordinate of the edge's target handle.
+</ParamField>
+
+<ParamField path="sourcePosition" type="Position" required>
+  ReactFlow `Position` enum value for the source handle side.
+</ParamField>
+
+<ParamField path="targetPosition" type="Position" required>
+  ReactFlow `Position` enum value for the target handle side.
+</ParamField>
+
+<ParamField path="style" type="CSSProperties" default="{}">
+  Inline styles applied to the `BaseEdge` SVG path element.
+</ParamField>
+
+<ParamField path="markerEnd" type="string | MarkerType">
+  SVG marker definition applied to the end of the path (e.g., an arrowhead).
+</ParamField>
+
+<ParamField path="label" type="string | number">
+  The edge capacity value rendered as a button label. Displayed as an HTML overlay positioned near the source handle.
+</ParamField>
+
+## Bidirectional detection
+
+The component subscribes to the ReactFlow edge store via `useStore` to check whether a reverse edge exists:
+
+```typescript
+const isBiDirectionEdge = useStore((s: ReactFlowState) => {
+  const edgeExists = s.edges.some(
+    (e) => (e.source === target && e.target === source) ||
+            (e.target === source && e.source === target)
+  );
+  return edgeExists;
+});
+```
+
+This selector returns `true` if any edge in the store connects the same two nodes in either direction. The check is intentionally broad — the second condition `(e.target === source && e.source === target)` matches the current edge itself as well as the reverse, so `isBiDirectionEdge` is `true` for all edges in a bidirectional pair.
+
+## Path rendering
+
+| Condition | Path function | Offset |
+| --- | --- | --- |
+| Bidirectional, `sourceX < targetX` (left-to-right) | `getSpecialPath` | `+30` |
+| Bidirectional, `sourceX >= targetX` (right-to-left) | `getSpecialPath` | `-30` |
+| Unidirectional | `getBezierPath` (ReactFlow) | — |
+
+The offset direction ensures that the two arcs of a bidirectional pair bow away from each other rather than overlapping.
+
+## Label positioning
+
+The label is rendered outside the SVG layer using `EdgeLabelRenderer`, which mounts it as an absolutely positioned HTML element. The transform is:
+
+```
+translate(${sourceX < targetX ? -100 : 0}%, -50%) translate(${labelX}px, ${labelY}px)
+```
+
+`labelX` and `labelY` are the midpoint coordinates returned by `getBezierPath`. The horizontal shift (`-100%` or `0%`) keeps the label on the correct side of the midpoint depending on edge direction.
+
+The label element has the CSS classes `nodrag` and `nopan` (preventing canvas drag/pan when interacting with the label) and the class `edgebutton` for custom styling.
+
+## `getSpecialPath`
+
+A utility function exported alongside `CustomEdge` that generates a quadratic bezier SVG path with a perpendicular offset at the midpoint.
+
+### Type
+
+```typescript
+export type GetSpecialPathParams = {
+  sourceX: number;
+  sourceY: number;
+  targetX: number;
+  targetY: number;
+};
+
+export const getSpecialPath = (
+  { sourceX, sourceY, targetX, targetY }: GetSpecialPathParams,
+  offset: number
+) => string
+```
+
+### Parameters
+
+<ParamField path="params.sourceX" type="number" required>
+  X coordinate of the path start point.
+</ParamField>
+
+<ParamField path="params.sourceY" type="number" required>
+  Y coordinate of the path start point.
+</ParamField>
+
+<ParamField path="params.targetX" type="number" required>
+  X coordinate of the path end point.
+</ParamField>
+
+<ParamField path="params.targetY" type="number" required>
+  Y coordinate of the path end point.
+</ParamField>
+
+<ParamField path="offset" type="number" required>
+  Pixel offset applied to both the X and Y coordinates of the bezier control point relative to the midpoint. Positive values bow the curve down-right; negative values bow it up-left.
+</ParamField>
+
+### Return value
+
+A quadratic bezier SVG path string:
+
+```
+M {sourceX} {sourceY} Q {centerX + offset} {centerY + offset} {targetX} {targetY}
+```
+
+where `centerX = (sourceX + targetX) / 2` and `centerY = (sourceY + targetY) / 2`.
+
+### Example
+
+```typescript
+import { getSpecialPath } from './pages/NetworkFlux/CustomEdge';
+
+const path = getSpecialPath(
+  { sourceX: 0, sourceY: 125, targetX: 200, targetY: 125 },
+  30
+);
+// 'M 0 125 Q 130 155 200 125'
+```

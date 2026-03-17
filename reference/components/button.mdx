@@ -1,0 +1,66 @@
+---
+title: 'Button'
+description: 'A styled button component that wraps the native HTML button element.'
+---
+
+The `Button` component renders a native `<button>` element with the `btn` CSS class applied. It accepts `children` for its label and forwards all standard HTML button attributes via props spread.
+
+## Props
+
+<ParamField body="children" type="ReactNode" required>
+  Content rendered inside the button. Typically a text label.
+</ParamField>
+
+<ParamField body="onClick" type="React.MouseEventHandler<HTMLButtonElement>">
+  Handler called when the button is clicked.
+</ParamField>
+
+<ParamField body="type" type="string" default="button">
+  Button type. One of `"button"`, `"submit"`, or `"reset"`.
+</ParamField>
+
+<ParamField body="disabled" type="boolean" default="false">
+  When `true`, the button is non-interactive and visually disabled.
+</ParamField>
+
+<ParamField body="className" type="string">
+  Additional CSS class names to apply alongside the default `btn` class.
+</ParamField>
+
+<Note>
+  `Button` extends `React.ButtonHTMLAttributes<HTMLButtonElement>`, so any native HTML button attribute — such as `aria-label`, `form`, `name`, `value`, or `tabIndex` — is also accepted.
+</Note>
+
+## Usage
+
+### Basic click handler
+
+```tsx
+<Button onClick={() => console.log('clicked')}>
+  Click me
+</Button>
+```
+
+### Disabled state
+
+```tsx
+<Button disabled>
+  Unavailable
+</Button>
+```
+
+### Custom onClick with event object
+
+```tsx
+<Button onClick={(e) => handleStep(e, 'next')}>
+  Andar Passo
+</Button>
+```
+
+<Tip>
+  Because the component spreads `...props` onto the underlying `<button>`, any native button attribute works without needing to modify the component source.
+</Tip>
+
+## CSS
+
+The component applies the `btn` class from `ButtonStyles.css`. Override or extend styles by passing an additional `className` or inline `style` prop.

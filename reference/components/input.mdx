@@ -1,0 +1,87 @@
+---
+title: 'Input'
+description: 'A styled input component that wraps the native HTML input element.'
+---
+
+The `Input` component renders a native `<input>` element with the `input` CSS class applied. It forwards all standard HTML input attributes via props spread, making it suitable for any input type.
+
+## Props
+
+<ParamField body="type" type="string" default="text">
+  Input type. Common values: `"text"`, `"number"`, `"email"`, `"password"`, `"search"`.
+</ParamField>
+
+<ParamField body="value" type="string | number | readonly string[]">
+  Controlled value of the input.
+</ParamField>
+
+<ParamField body="onChange" type="React.ChangeEventHandler<HTMLInputElement>">
+  Handler called when the input value changes.
+</ParamField>
+
+<ParamField body="placeholder" type="string">
+  Placeholder text displayed when the input is empty.
+</ParamField>
+
+<ParamField body="disabled" type="boolean" default="false">
+  When `true`, the input is non-interactive and visually disabled.
+</ParamField>
+
+<ParamField body="min" type="number | string">
+  Minimum value for `type="number"` inputs.
+</ParamField>
+
+<ParamField body="max" type="number | string">
+  Maximum value for `type="number"` inputs.
+</ParamField>
+
+<ParamField body="step" type="number | string">
+  Step interval for `type="number"` inputs.
+</ParamField>
+
+<ParamField body="style" type="React.CSSProperties">
+  Inline styles to apply to the input element.
+</ParamField>
+
+<Note>
+  `Input` extends `React.InputHTMLAttributes<HTMLInputElement>`, so any native HTML input attribute — such as `required`, `readOnly`, `maxLength`, `pattern`, or `autoComplete` — is also accepted.
+</Note>
+
+## Usage
+
+### Number input (as used in the app)
+
+Used in NetworkFlux to capture the expected maximum flow value:
+
+```tsx
+<Input
+  type="number"
+  value={maxFlowExpected}
+  onChange={onMaxFlowExpectedChange}
+  placeholder="Fluxo Máximo esperado"
+/>
+```
+
+### Text input
+
+```tsx
+<Input
+  type="text"
+  value={name}
+  onChange={(e) => setName(e.target.value)}
+/>
+```
+
+### With placeholder
+
+```tsx
+<Input placeholder="Enter a value..." />
+```
+
+<Tip>
+  Because the component spreads `...props` onto the underlying `<input>`, any native input attribute works without needing to modify the component source.
+</Tip>
+
+## CSS
+
+The component applies the `input` class from `InputStyles.css`. Override or extend styles by passing an additional `className` or inline `style` prop.

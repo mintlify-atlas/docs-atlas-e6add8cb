@@ -1,0 +1,148 @@
+---
+title: Step-by-step mode
+description: Learn how to navigate the Ford-Fulkerson algorithm one residual graph update at a time using the step-forward and step-back controls.
+---
+
+Step-by-step mode lets you advance through the Ford-Fulkerson algorithm **one edge update at a time**, or rewind to any earlier state. This is useful for building intuition about how augmenting paths are found and how individual edge capacities change in the residual graph.
+
+## Activating step-by-step mode
+
+Step-by-step mode activates automatically as soon as you click **"Verificar Fluxo Máximo"** (Check maximum flow). The single button is replaced by two navigation controls:
+
+| Button | Label | Action |
+|--------|-------|--------|
+| Step forward | **Andar Passo** | Advance one edge update in the residual graph |
+| Step back | **Voltar Passo** | Undo one edge update and return to the previous state |
+
+<Info>The algorithm does not run to completion automatically. You control every step manually using these two buttons.</Info>
+
+## What counts as a "step"
+
+Internally, each call to **"Andar Passo"** increments a counter (`stepStop`) by one. The `verifyMaxFlux` function re-runs the algorithm from the beginning and stops after exactly `stepStop` edge updates in the residual graph.
+
+A single **edge update** in the residual graph consists of two writes:
+- `rGraph[u][v] -= flow` — reduce forward capacity
+- `rGraph[v][u] += flow` — increase reverse (back-edge) capacity
+
+This means one augmenting path of length `k` produces `k` steps — one step per edge in the path.
+
+## How stepping forward works
+
+<Steps>
+  <Step title="Click 'Andar Passo'">
+    `stepStop` increments by 1.
+  </Step>
+  <Step title="Algorithm re-runs up to step N">
+    `verifyMaxFlux(jsonData, stepStop)` re-executes Ford-Fulkerson from the initial graph and stops after exactly `stepStop` edge updates. It returns `{ maxFlow, rGraph, finished }`.
+  </Step>
+  <Step title="Canvas updates">
+    `generateNodesAndEdges` converts the returned `rGraph` into React Flow nodes and edges. The canvas re-renders to show the residual graph at that exact step.
+  </Step>
+  <Step title="Algorithm finished check">
+    If `verifyMaxFlux` returns `finished: true`, the algorithm has completed. The app shows the result alert, resets to the initial graph, and exits step-by-step mode.
+  </Step>
+</Steps>
+
+## How stepping backward works
+
+<Steps>
+  <Step title="Click 'Voltar Passo'">
+    `stepStop` decrements by 1.
+  </Step>
+  <Step title="stepStop > 0: re-render residual graph">
+    The algorithm re-runs up to the new (lower) `stepStop` value and the canvas updates to that earlier residual state.
+  </Step>
+  <Step title="stepStop hits 0: reset to initial graph">
+    When `stepStop` reaches `0`, the app calls `onGenerateNetworkFluxBasedOnJsonButtonClick` to regenerate the original graph from scratch. `verifyMaxFluxStarted` is reset to `false`.
+
+    <Note>Pressing **"Voltar Passo"** when `stepStop` is already `0` exits step-by-step mode entirely and restores the unmodified initial graph. The **"Verificar Fluxo Máximo"** button reappears.</Note>
+  </Step>
+</Steps>
+
+## Example walkthrough — 4-node graph
+
+Using input:
+
+```json
+[[0,10,10,0],[0,0,5,10],[0,0,0,10],[0,0,0,0]]
+```
+
+Expected max flow: `20`
+
+### Step sequence
+
+The 4-node graph produces two augmenting paths. Path 1 is `s → 1 → t` (2 edges = 2 steps). Path 2 is `s → 2 → t` (2 edges = 2 steps). Total: **4 steps**.
+
+<Steps>
+  <Step title="Initial state (stepStop = -1)">
+    The canvas shows the original graph with all edges at their defined capacities.
+
+    | Edge | Capacity |
+    |------|----------|
+    | s → 1 | 10 |
+    | s → 2 | 10 |
+    | 1 → 2 | 5 |
+    | 1 → t | 10 |
+    | 2 → t | 10 |
+  </Step>
+
+  <Step title="Step 1 — first edge of path s → 1 → t">
+    Click **"Andar Passo"**. `stepStop` becomes `1`.
+
+    The edge `s → 1` is updated in the residual graph: capacity drops from `10` to `0`. The back-edge `1 → s` gains capacity `10`.
+
+    The canvas shows `s → 1` labeled `0` (saturated).
+  </Step>
+
+  <Step title="Step 2 — second edge of path s → 1 → t">
+    Click **"Andar Passo"**. `stepStop` becomes `2`.
+
+    The edge `1 → t` drops from `10` to `0`. Back-edge `t → 1` gains `10`.
+
+    Augmenting path 1 (`s → 1 → t`, flow = 10) is now fully applied.
+  </Step>
+
+  <Step title="Step 3 — first edge of path s → 2 → t">
+    Click **"Andar Passo"**. `stepStop` becomes `3`.
+
+    The edge `s → 2` drops from `10` to `0`. Back-edge `2 → s` gains `10`.
+  </Step>
+
+  <Step title="Step 4 — second edge of path s → 2 → t (algorithm finishes)">
+    Click **"Andar Passo"**. `stepStop` becomes `4`.
+
+    The edge `2 → t` drops from `10` to `0`. `finished: true` is returned.
+
+    The app shows the alert:
+    ```
+    O Fluxo Máximo é: 20
+    ```
+
+    The canvas resets to the original graph and step-by-step mode exits.
+  </Step>
+</Steps>
+
+## Tips for using step-by-step mode
+
+<Tip>
+Step backward to the initial state and then step forward slowly. Observe which specific edge label changes on each click — this tells you exactly which edge in the augmenting path is being updated.
+</Tip>
+
+<Tip>
+For the 6-node Cormen example (`[[0,16,13,0,0,0],...]`, max flow 23), there are more augmenting paths and more steps. Use **"Voltar Passo"** freely to revisit any earlier residual state — the algorithm always re-runs from the start, so earlier states are always accurate.
+</Tip>
+
+<Warning>
+Because the algorithm re-runs from the beginning on every step, very large graphs (10+ nodes, many edges) may cause a slight delay on each button click. For most graphs of practical size this is imperceptible.
+</Warning>
+
+## Related guides
+
+<CardGroup cols={2}>
+  <Card title="Max-flow visualization" icon="gauge-max" href="/guides/max-flow-visualization">
+    Understand the residual graph and what the final result means.
+  </Card>
+  <Card title="Ford-Fulkerson algorithm" icon="book" href="/concepts/ford-fulkerson">
+    Deep dive into the theory behind the algorithm you are stepping through.
+  </Card>
+</CardGroup>

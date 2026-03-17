@@ -1,0 +1,143 @@
+---
+title: 'verifyMaxFlux'
+description: 'Computes the maximum flow of a network using the Ford-Fulkerson method with BFS augmentation, with optional step-by-step stopping support.'
+---
+
+The `verifyMaxFlux` function implements the Ford-Fulkerson maximum flow algorithm using breadth-first search (Edmonds-Karp) to find augmenting paths. It supports an optional `stepStop` parameter that causes the algorithm to halt after a specific number of residual-graph edge updates, enabling step-by-step visualization.
+
+## Signature
+
+```typescript
+import { verifyMaxFlux } from './utils/verifyMaxFlux';
+
+function verifyMaxFlux(
+  data: number[][] | string,
+  stepStop?: number
+): { maxFlow: number; rGraph: number[][]; finished: boolean }
+```
+
+## Parameters
+
+<ParamField path="data" type="number[][] | string" required>
+  The flow network as a weighted adjacency matrix. Each element `data[i][j]` is the capacity of the directed edge from node `i` to node `j`.
+
+  The function first attempts `JSON.parse(data)`. If parsing succeeds, the parsed value is used as the graph. If parsing throws (e.g., `data` is already an array), the original value is used as-is. This allows callers to pass either a raw 2D array or a JSON-serialized string.
+
+  Node `0` is always treated as the source and `data.length - 1` as the sink.
+</ParamField>
+
+<ParamField path="stepStop" type="number">
+  Optional. When provided, the algorithm stops after `stepStop` residual-graph edge updates have been applied (0-indexed). Each augmenting path produces two updates per edge in the path — one forward and one backward — so the counter increments once per directed residual update.
+
+  When `undefined` or `null`, the algorithm runs to completion.
+
+  <Note>
+    `stepStop` is compared against `currentStep` *inside* the residual-graph update loop, before `currentStep` is incremented. So `stepStop: 0` stops immediately after the very first update pair's first update.
+  </Note>
+</ParamField>
+
+## Return value
+
+<ResponseField name="maxFlow" type="number" required>
+  The total flow accumulated up to the point where the algorithm stopped. If `finished` is `false`, this is a partial value reflecting only the paths completed before the step limit was reached.
+</ResponseField>
+
+<ResponseField name="rGraph" type="number[][]" required>
+  A copy of the residual graph at the point of termination. Initialized as a deep copy of the input `data`, then updated in-place as each augmenting path is applied. Forward edges are decreased by `path_flow`; backward edges are increased by `path_flow`.
+</ResponseField>
+
+<ResponseField name="finished" type="boolean" required>
+  `true` if the algorithm ran to completion (no more augmenting paths exist or `stepStop` was not provided). `false` if the algorithm was halted early because `currentStep === stepStop` was reached before BFS could find no more augmenting paths.
+</ResponseField>
+
+## Internal functions
+
+### `breadthFirstSearch`
+
+```typescript
+function breadthFirstSearch(
+  rGraph: number[][],
+  s: number,
+  t: number,
+  parent: number[],
+  V: number
+): boolean
+```
+
+Performs a standard BFS on the residual graph to find an augmenting path from source `s` to sink `t`.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `rGraph` | `number[][]` | The current residual capacity matrix. |
+| `s` | `number` | Source node index. |
+| `t` | `number` | Sink node index. |
+| `parent` | `number[]` | Output array. Mutated in-place; `parent[v]` is set to the predecessor of `v` along the found path. `parent[s]` is set to `-1`. |
+| `V` | `number` | Total number of vertices. |
+
+Returns `true` if an augmenting path from `s` to `t` was found; `false` otherwise.
+
+### `fordFulkerson`
+
+```typescript
+function fordFulkerson(
+  graph: number[][],
+  s: number,
+  t: number,
+  V: number,
+  stepStop: number | undefined
+): { maxFlow: number; rGraph: number[][]; finished: boolean }
+```
+
+The main algorithm loop. Repeatedly calls `breadthFirstSearch` to find augmenting paths, then traces back through the `parent` array to determine `path_flow` (the minimum residual capacity along the path) and applies residual updates.
+
+**Step counting:** `currentStep` is incremented once per directed residual update (both forward and backward), inside the path-tracing loop. The comparison `stepStop === currentStep` is evaluated before `currentStep` is incremented and before `max_flow` is updated for the current path. If the condition is met, the function returns immediately with the flow accumulated from all *previously completed* paths.
+
+## Step-counting behavior
+
+For a path of length `k` edges, applying the residual update produces `2k` increments of `currentStep` — `k` decrements on forward edges and `k` increments on backward edges, interleaved as the loop traces the path from `t` back to `s`.
+
+```
+Path: s -> a -> b -> t  (3 edges)
+
+currentStep progression during this path's update:
+  0: rGraph[a][t] -= flow  (check against stepStop)
+  1: rGraph[t][a] += flow
+  2: rGraph[s][b] -= flow  <-- reversed traversal order
+  3: rGraph[b][s] += flow
+  4: rGraph[s][a] -= flow
+  5: rGraph[a][s] += flow
+```
+
+## Example
+
+```typescript
+import { verifyMaxFlux } from './utils/verifyMaxFlux';
+
+const graph = [
+  [0, 10, 10, 0],  // s
+  [0,  0,  0, 8],  // node 1
+  [0,  0,  0, 12], // node 2
+  [0,  0,  0, 0],  // t
+];
+
+// Run to completion
+const result = verifyMaxFlux(graph);
+console.log(result.maxFlow);   // 18
+console.log(result.finished);  // true
+
+// Stop after the 2nd residual update (0-indexed)
+const partial = verifyMaxFlux(graph, 1);
+console.log(partial.finished); // false
+console.log(partial.maxFlow);  // 0 (no full path completed yet)
+```
+
+```typescript
+// Also accepts a JSON string
+const jsonGraph = '[[0,10,10,0],[0,0,0,8],[0,0,0,12],[0,0,0,0]]';
+const result2 = verifyMaxFlux(jsonGraph);
+console.log(result2.maxFlow); // 18
+```
+
+<Info>
+  The algorithm uses the Edmonds-Karp variant of Ford-Fulkerson (BFS for path selection), which guarantees `O(VE²)` time complexity regardless of edge capacities.
+</Info>

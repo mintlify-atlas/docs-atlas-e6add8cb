@@ -1,0 +1,185 @@
+---
+title: 'generateNodesAndEdges'
+description: 'Converts an adjacency matrix into ReactFlow node and edge objects with computed layout positions and max-flow data.'
+---
+
+The `generateNodesAndEdges` function transforms a weighted adjacency matrix into a set of ReactFlow `Node` and `Edge` objects, computing node positions using a staggered two-column layout and attaching max-flow metadata to every node.
+
+## Signature
+
+```typescript
+import generateNodesAndEdges from './utils/generateNodesAndEdges';
+
+function generateNodesAndEdges(
+  data: number[][],
+  maxFlowExpected: string,
+  maxFlowInitialFlux?: number
+): ReturnType
+```
+
+## Parameters
+
+<ParamField path="data" type="number[][]" required>
+  The weighted adjacency matrix representing the flow network. Each element `data[i][j]` is the capacity of the directed edge from node `i` to node `j`. A value of `0` or less means no edge exists. The first row (index `0`) is the source node `s`; the last row (index `data.length - 1`) is the sink node `t`.
+
+  <Note>
+    After the Ford-Fulkerson algorithm runs, `data` may be the residual graph rather than the original capacity matrix. The function handles both cases identically.
+  </Note>
+</ParamField>
+
+<ParamField path="maxFlowExpected" type="string" required>
+  The expected maximum flow value for the network. This value is stored on every node's `data` object and is used by `TextUpdaterNode` to determine whether to render the lamp-on or lamp-off image on the sink node.
+</ParamField>
+
+<ParamField path="maxFlowInitialFlux" type="number">
+  Optional. When provided, this value is used as `maxFlow` instead of the value computed internally by `verifyMaxFlux`. Use this during step-by-step visualization mode to prevent intermediate residual-graph snapshots from overwriting the accumulated flow total displayed at the sink.
+</ParamField>
+
+## Return value
+
+```typescript
+type ReturnType = {
+  nodes: Node<any, string>[];
+  edges: Edge<any>[];
+  graphWidth: number;
+  maxFlow: number;
+}
+```
+
+<ResponseField name="nodes" type="Node[]" required>
+  Array of ReactFlow node objects. Each node has `type: 'textUpdater'` and carries the full flow-network metadata in its `data` field.
+
+  <Expandable title="Node data fields">
+    <ResponseField name="label" type="string" required>
+      Display label for the node. `'s'` for the source (index `0`), `'t'` for the sink (last index), or the numeric index as a string for all intermediate nodes.
+    </ResponseField>
+    <ResponseField name="node" type="number" required>
+      The zero-based index of this node in the adjacency matrix.
+    </ResponseField>
+    <ResponseField name="nodesQuantity" type="number" required>
+      Total number of nodes in the graph (`data.length`). Used by `TextUpdaterNode` to identify source and sink nodes.
+    </ResponseField>
+    <ResponseField name="connections" type="Connection[]" required>
+      Outgoing edges from this node — entries where `data[node][i] > 0`.
+
+      <Expandable title="Connection object">
+        <ResponseField name="id" type="string" required>
+          Handle ID in the format `s{nodeIndex}-{targetIndex}`. The prefix `s` denotes a source handle.
+        </ResponseField>
+        <ResponseField name="targetNode" type="number" required>
+          Index of the target node in the adjacency matrix.
+        </ResponseField>
+        <ResponseField name="value" type="number" required>
+          Capacity of this edge (the non-zero value from `data[nodeIndex][targetIndex]`).
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="reverseConnections" type="ReverseConnection[]" required>
+      Incoming edges to this node — entries where some `data[j][node] > 0` for `j ≠ node`.
+
+      <Expandable title="ReverseConnection object">
+        <ResponseField name="id" type="string" required>
+          Handle ID in the format `t{nodeIndex}-{sourceIndex}`. The prefix `t` denotes a target handle.
+        </ResponseField>
+        <ResponseField name="sourceNode" type="number" required>
+          Index of the node that the edge originates from.
+        </ResponseField>
+        <ResponseField name="targetNode" type="number" required>
+          Index of this node (the edge destination).
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="maxFlow" type="number" required>
+      The effective max-flow value passed into all nodes. Equals `maxFlowInitialFlux` when provided; otherwise the result of `verifyMaxFlux(data, null).maxFlow`.
+    </ResponseField>
+    <ResponseField name="maxFlowExpected" type="string" required>
+      The `maxFlowExpected` argument passed to the function, forwarded unchanged.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="edges" type="Edge[]" required>
+  Array of ReactFlow edge objects, one per non-zero entry in the adjacency matrix.
+
+  <Expandable title="Edge fields">
+    <ResponseField name="id" type="string" required>
+      Format: `e{sourceIndex}-{targetIndex}`.
+    </ResponseField>
+    <ResponseField name="source" type="string" required>
+      Source node index as a string.
+    </ResponseField>
+    <ResponseField name="sourceHandle" type="string" required>
+      Matches the `id` field of the corresponding `Connection` object: `s{sourceIndex}-{targetIndex}`.
+    </ResponseField>
+    <ResponseField name="target" type="string" required>
+      Target node index as a string.
+    </ResponseField>
+    <ResponseField name="targetHandle" type="string" required>
+      Matches the `id` field of the corresponding `ReverseConnection` object on the target node: `t{targetIndex}-{sourceIndex}`.
+    </ResponseField>
+    <ResponseField name="label" type="number" required>
+      The edge capacity value (`data[sourceIndex][targetIndex]`).
+    </ResponseField>
+    <ResponseField name="type" type="string" required>
+      Always `'customEdge'`, rendered by the `CustomEdge` component.
+    </ResponseField>
+    <ResponseField name="animated" type="boolean" required>
+      Always `true`. Edges render as animated dashed lines.
+    </ResponseField>
+    <ResponseField name="style" type="object" required>
+      `{ strokeWidth: 2, stroke: '#FF0072' }` — pink/red stroke color.
+    </ResponseField>
+    <ResponseField name="markerEnd" type="object" required>
+      `{ type: MarkerType.ArrowClosed, color: '#FF0072' }` — closed arrowhead in the same pink/red color.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="graphWidth" type="number" required>
+  The computed pixel width of the rendered graph. Calculated as the sum of horizontal steps multiplied by `200`, plus `50` per column, minus a final `250` offset. Pass this value to set the width of the ReactFlow container.
+</ResponseField>
+
+<ResponseField name="maxFlow" type="number" required>
+  The max-flow value used for all nodes. Identical to the `maxFlow` stored on each node's `data` field.
+</ResponseField>
+
+## Node positioning algorithm
+
+Nodes are placed in a staggered two-column layout. The source node (`index 0`) and sink node (`last index`) are centered vertically at `y = 125`. Intermediate nodes alternate between the top (`y = 0`) and bottom (`y = 250`) rows.
+
+A `countOf2` counter alternates between `0` and `1` for every intermediate node. When `countOf2` transitions to `1` (meaning the previous node was placed on one row), the next node is positioned one horizontal step back so that each pair of top/bottom nodes shares the same `x` column.
+
+```
+Column:   0        1        2        3
+          s    node1    node3    ...
+              node2    node4    ...
+                                     t
+```
+
+Horizontal spacing is `200px` per step. The final `graphWidth` accounts for the node width (`50px`) at each column.
+
+## Example
+
+```typescript
+import generateNodesAndEdges from './utils/generateNodesAndEdges';
+
+// Simple 4-node graph: s -> 1, s -> 2, 1 -> t, 2 -> t
+const adjacencyMatrix = [
+  [0, 10, 10, 0],  // source s
+  [0,  0,  0, 8],  // node 1
+  [0,  0,  0, 12], // node 2
+  [0,  0,  0, 0],  // sink t
+];
+
+const { nodes, edges, graphWidth, maxFlow } = generateNodesAndEdges(
+  adjacencyMatrix,
+  '18',           // expected max flow
+);
+
+console.log(maxFlow);     // computed by Ford-Fulkerson
+console.log(graphWidth);  // pixel width for the container
+```
+
+<Tip>
+  When running the step-by-step visualization, pass the accumulated flow from the previous step as `maxFlowInitialFlux` so the sink node lamp does not flicker as the residual graph changes between steps.
+</Tip>

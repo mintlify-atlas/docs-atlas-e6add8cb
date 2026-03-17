@@ -1,0 +1,148 @@
+---
+title: 'TextUpdaterNode'
+description: 'A custom ReactFlow node component that renders source, sink, and intermediate nodes with dynamic handle placement and flow-state-aware visuals.'
+---
+
+`TextUpdaterNode` is a custom ReactFlow node type used for every node in the network flow graph. It renders differently based on whether the node is the source, sink, or an intermediate node, and positions its connection handles dynamically based on the topology of adjacent nodes.
+
+Register this component in the `nodeTypes` map passed to your `ReactFlow` instance:
+
+```typescript
+import { TextUpdaterNode } from './pages/NetworkFlux/TextUpdaterNode';
+
+const nodeTypes = {
+  textUpdater: TextUpdaterNode,
+};
+```
+
+## Props
+
+<ParamField path="data" type="object" required>
+  Node data object attached by `generateNodesAndEdges`. Contains all flow-network metadata needed for rendering.
+
+  <Expandable title="data fields">
+    <ParamField path="data.node" type="number" required>
+      Zero-based index of this node in the adjacency matrix. `0` identifies the source node `s`; `nodesQuantity - 1` identifies the sink node `t`.
+    </ParamField>
+    <ParamField path="data.nodesQuantity" type="number" required>
+      Total number of nodes in the graph. Used to determine whether this node is the sink.
+    </ParamField>
+    <ParamField path="data.label" type="string" required>
+      Display label. `'s'` for the source, `'t'` for the sink, or the numeric index as a string for intermediate nodes.
+    </ParamField>
+    <ParamField path="data.connections" type="Connection[]" required>
+      Outgoing edges from this node. Each entry drives a `source` Handle.
+
+      ```typescript
+      type Connection = {
+        id: string;       // sourceHandle ID: 's{node}-{targetNode}'
+        targetNode: number;
+        value: number;
+      }
+      ```
+    </ParamField>
+    <ParamField path="data.reverseConnections" type="ReverseConnection[]" required>
+      Incoming edges to this node. Each entry drives a `target` Handle.
+
+      ```typescript
+      type ReverseConnection = {
+        id: string;        // targetHandle ID: 't{node}-{sourceNode}'
+        sourceNode: number;
+        targetNode: number;
+      }
+      ```
+    </ParamField>
+    <ParamField path="data.maxFlow" type="number" required>
+      The current accumulated max-flow value. Compared against `maxFlowExpected` to choose the lamp image on the sink node.
+    </ParamField>
+    <ParamField path="data.maxFlowExpected" type="number | string" required>
+      The expected maximum flow threshold. When `maxFlow >= maxFlowExpected`, the sink node renders the lamp-on image.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField path="isConnectable" type="boolean" required>
+  Standard ReactFlow prop passed directly to each `Handle` component. Controls whether handles accept new connections in the editor.
+</ParamField>
+
+## Visual rendering
+
+The node renders as a `50×50px` circle (`borderRadius: 50%`). The inner content varies by node type:
+
+| Node | Condition | Renders |
+| --- | --- | --- |
+| Source | `data.node === 0` | Background image: `stack.jpg` (server/stack icon) |
+| Sink — flow met | `data.node === nodesQuantity - 1` and `maxFlow >= maxFlowExpected` | Background image: `lamp-on.jpeg` |
+| Sink — flow not met | `data.node === nodesQuantity - 1` and `maxFlow < maxFlowExpected` | Background image: `lamp-off.jpeg` |
+| Intermediate | All other nodes | Centered text label (the node index) |
+
+All background images use `backgroundPosition: 'center'` and `backgroundSize: 'cover'`.
+
+## Handle placement
+
+Each node renders two sets of handles: `target` handles for incoming edges and `source` handles for outgoing edges. The position of each handle is chosen based on the parity of both the current node's index and its neighbor's index.
+
+### Target handles (incoming edges)
+
+One `type="target"` handle is rendered per entry in `data.reverseConnections`. The handle is not rendered on the source node (`data.node === 0`).
+
+| Condition | Position |
+| --- | --- |
+| Default | `Position.Left` |
+| `data.node` is odd, `sourceNode` is even, both are intermediate nodes | `Position.Top` |
+| `data.node` is even, `sourceNode` is odd, both are intermediate nodes | `Position.Bottom` |
+
+"Intermediate" means neither the source (`index 0`) nor the sink (`index nodesQuantity - 1`). Connections to or from source/sink always use the default Left position regardless of parity.
+
+### Source handles (outgoing edges)
+
+One `type="source"` handle is rendered per entry in `data.connections`. Rendered on all nodes except the sink (`data.node === nodesQuantity - 1`).
+
+| Condition | Position |
+| --- | --- |
+| Default | `Position.Right` |
+| `data.node` is odd, `targetNode` is even, target is not the sink | `Position.Top` |
+| `data.node` is even, `targetNode` is odd, target is not the sink | `Position.Bottom` |
+
+<Note>
+  The asymmetry between target and source handle rules is intentional. Target handles also exclude connections *from* the source node (index `0`) from the parity override, while source handles only exclude connections *to* the sink node.
+</Note>
+
+## Handle ID conventions
+
+Handle IDs must match the `sourceHandle` and `targetHandle` values set on each edge by `generateNodesAndEdges`.
+
+| Handle type | ID format | Example |
+| --- | --- | --- |
+| Target | `t{thisNode}-{sourceNode}` | `t3-1` (node 3, incoming from node 1) |
+| Source | `s{thisNode}-{targetNode}` | `s1-3` (node 1, outgoing to node 3) |
+
+## Example
+
+```typescript
+import { TextUpdaterNode } from './pages/NetworkFlux/TextUpdaterNode';
+import { ReactFlow } from 'reactflow';
+
+const nodeTypes = { textUpdater: TextUpdaterNode };
+
+// Node data is produced by generateNodesAndEdges:
+const nodeData = {
+  node: 1,
+  nodesQuantity: 4,
+  label: '1',
+  connections: [
+    { id: 's1-3', targetNode: 3, value: 8 },
+  ],
+  reverseConnections: [
+    { id: 't1-0', sourceNode: 0, targetNode: 1 },
+  ],
+  maxFlow: 8,
+  maxFlowExpected: '18',
+};
+
+<ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} />
+```
+
+<Tip>
+  The node dimensions (`50×50px`, `borderRadius: 50%`) are set both in `generateNodesAndEdges` (via the node's `style` field) and in `TextUpdaterNode`'s root `div` style. Both must stay in sync if you resize nodes.
+</Tip>

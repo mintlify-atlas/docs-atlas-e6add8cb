@@ -1,0 +1,122 @@
+---
+title: Generating graphs
+description: A step-by-step walkthrough of the graph generation flow — from pasting JSON to an interactive network displayed on the React Flow canvas.
+---
+
+Once you have a valid JSON adjacency matrix and an expected max flow value, clicking **"Gerar Rede de Fluxo"** (Generate flow network) renders your graph on the interactive canvas.
+
+## How to generate a graph
+
+<Steps>
+  <Step title="Paste your JSON adjacency matrix">
+    Click inside the text area on the left panel and paste your matrix. For example:
+
+    ```json
+    [[0,10,10,0],[0,0,5,10],[0,0,0,10],[0,0,0,0]]
+    ```
+
+    The text area accepts any valid JSON 2D array. See [Input format](/guides/input-format) for the full specification.
+  </Step>
+
+  <Step title="Enter the expected max flow">
+    Type a number in the **"Fluxo Máximo esperado"** field. This value controls the lamp icon on the sink node — it does not affect computation.
+
+    <Tip>If you are exploring a new graph and do not know the maximum flow yet, enter any positive integer. You can re-generate after the algorithm tells you the exact result.</Tip>
+  </Step>
+
+  <Step title="Click 'Gerar Rede de Fluxo'">
+    The app performs the following actions in order:
+
+    1. **JSON validation** — calls `JSON.parse()` on the text area content. If parsing fails, it shows a **"Json inválido"** alert and stops.
+    2. **Expected value validation** — checks that the expected max flow field is not empty. If it is, it shows a **"Fluxo máximo esperado inválido"** alert and stops.
+    3. **Graph layout computation** — `generateNodesAndEdges` calculates positions for every node and edge.
+    4. **Canvas update** — React Flow state is updated with the new nodes and edges arrays.
+    5. **Viewport centering** — the canvas smoothly pans to center the graph horizontally with a 500 ms animation.
+  </Step>
+</Steps>
+
+## Node layout
+
+Nodes are positioned on a fixed grid:
+
+| Node | Horizontal position | Vertical position |
+|---|---|---|
+| Source (index 0, label `s`) | `x = 0` | `y = 125` (center) |
+| Intermediate node (even index) | `x = step × 200 px` | `y = 0` (top) |
+| Intermediate node (odd index) | `x = step × 200 px` | `y = 250` (bottom) |
+| Sink (last index, label `t`) | `x = max_x` | `y = 125` (center) |
+
+Intermediate nodes alternate between the top (`y = 0`) and bottom (`y = 250`) rows, creating a staggered zigzag layout. Each horizontal step is **200 px** apart.
+
+```
+y=0    [ 1 ]        [ 3 ]        [ 5 ]
+             \    /       \    /
+y=125  [s]                         [t]
+             /    \       /    \
+y=250       [ 2 ]        [ 4 ]
+```
+
+<Note>Node positions are computed automatically from the matrix size. You cannot configure the layout manually from the UI, but you can drag individual nodes on the canvas after generation.</Note>
+
+## Node appearance
+
+<Columns cols={3}>
+  <Card title="Source node" icon="server">
+    Circular node at `x = 0`, labeled **s**. Displays a stack/server icon. Always represents index 0 in the matrix.
+  </Card>
+  <Card title="Intermediate nodes" icon="circle">
+    Circular nodes labeled by their matrix index. No special icon — the index number is displayed in the center.
+  </Card>
+  <Card title="Sink node" icon="lightbulb">
+    Circular node at the rightmost position, labeled **t**. Displays a **lamp-off** icon before the algorithm runs, or after it runs if the computed flow is below the expected value. Displays a **lamp-on** icon when the computed flow meets or exceeds the expected value.
+  </Card>
+</Columns>
+
+All nodes are styled as circles (50 × 50 px with `border-radius: 50%`).
+
+## Edge appearance
+
+Edges are rendered as **animated pink lines** (color `#FF0072`) with arrowhead markers indicating direction. Each edge label shows the **capacity** of that connection as defined in the adjacency matrix.
+
+When two nodes share edges in both directions (e.g., node 1 → node 2 and node 2 → node 1), both edges are rendered with a curve offset so they do not overlap.
+
+## Interacting with the canvas
+
+The React Flow canvas supports standard interactions:
+
+| Interaction | How to perform |
+|---|---|
+| Pan | Click and drag on the canvas background |
+| Zoom in / out | Scroll wheel, or pinch on a trackpad |
+| Move a node | Click and drag the node |
+| Reset view | The view re-centers automatically each time you generate a new graph |
+
+## Error handling
+
+| Situation | Alert message | Cause |
+|---|---|---|
+| Text area contains invalid JSON | **"Json inválido"** | `JSON.parse()` threw an error |
+| Expected max flow field is empty | **"Fluxo máximo esperado inválido"** | The field value is blank or whitespace |
+
+In both cases the canvas is not updated and no graph is rendered.
+
+## Tips for large graphs
+
+<Tip>
+For matrices larger than 6 × 6, the graph can extend beyond the visible canvas area. After generation the viewport centers on the graph, but you may need to zoom out (scroll down) to see all nodes at once.
+</Tip>
+
+<Tip>
+Because node positions are spaced 200 px apart, a 10-node graph will be approximately 1800 px wide. Consider using your browser's zoom controls (`Ctrl -` / `Cmd -`) to fit larger graphs in the viewport.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Max-flow visualization" icon="gauge-max" href="/guides/max-flow-visualization">
+    Run the algorithm and understand what the residual graph shows.
+  </Card>
+  <Card title="Step-by-step mode" icon="forward-step" href="/guides/step-by-step-mode">
+    Walk through each augmenting path one edge update at a time.
+  </Card>
+</CardGroup>

@@ -1,0 +1,62 @@
+---
+title: Introduction
+description: A React-based web application for visualizing network flow graphs and computing maximum flow using the Ford-Fulkerson algorithm.
+---
+
+# NetworkFlux & MaxFlux Generator
+
+NetworkFlux & MaxFlux Generator is an interactive web application that lets you visualize directed network flow graphs and compute the **maximum flow** from a source node to a sink node using the [Ford-Fulkerson algorithm](https://en.wikipedia.org/wiki/Ford%E2%80%93Fulkerson_algorithm) (with Breadth-First Search, i.e., Edmonds-Karp variant).
+
+Built with **React**, **TypeScript**, and **React Flow**, it provides an intuitive visual canvas where you can input an adjacency matrix, generate the graph, and step through the algorithm execution one iteration at a time.
+
+## What you can do
+
+<CardGroup cols={2}>
+  <Card title="Visualize network graphs" icon="diagram-project">
+    Input any weighted directed graph as a JSON adjacency matrix and instantly render it on an interactive canvas.
+  </Card>
+  <Card title="Compute maximum flow" icon="gauge-max">
+    Run the Ford-Fulkerson / Edmonds-Karp algorithm to find the maximum flow from source **s** to sink **t**.
+  </Card>
+  <Card title="Step-by-step execution" icon="forward-step">
+    Walk through each augmenting path one step at a time — forward or backward — to understand the algorithm at every iteration.
+  </Card>
+  <Card title="Bidirectional edge support" icon="arrows-left-right">
+    Automatically renders bidirectional edges with curve offsets so overlapping connections remain readable.
+  </Card>
+</CardGroup>
+
+## How it works
+
+The application takes a 2D adjacency matrix encoded as JSON. Each value `matrix[i][j]` represents the capacity of the edge from node `i` to node `j`. A value of `0` means no edge exists.
+
+The source node is always the **first** node (index `0`, labeled `s`) and the sink is the **last** node (labeled `t`). All intermediate nodes are labeled by their index.
+
+After generating the graph, you can run the max-flow computation and observe how the residual graph changes with every augmenting path found by BFS.
+
+## Tech stack
+
+| Technology | Purpose |
+|---|---|
+| React 18 | UI framework |
+| TypeScript | Type-safe source code |
+| React Flow (reactflow) | Graph canvas and node/edge rendering |
+| Vite | Build tool and development server |
+| `@tisoap/react-flow-smart-edge` | Smart edge routing (available but optional) |
+
+## Get started
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Run the app locally in under 2 minutes.
+  </Card>
+  <Card title="Input format" icon="file-code" href="/guides/input-format">
+    Learn the JSON adjacency matrix format.
+  </Card>
+  <Card title="Core concepts" icon="book" href="/concepts/network-flow">
+    Understand network flow and max-flow theory.
+  </Card>
+  <Card title="Reference" icon="code" href="/reference/generate-nodes-and-edges">
+    Explore the internal utility functions.
+  </Card>
+</CardGroup>
