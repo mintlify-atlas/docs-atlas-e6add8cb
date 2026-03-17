@@ -1,0 +1,78 @@
+{
+  "projectType": "frontend",
+  "projectName": "NetworkFlux & MaxFlux Generator",
+  "projectDescription": "A React-based web application for visualizing network flow graphs and computing maximum flow using the Ford-Fulkerson algorithm with step-by-step animation.",
+  "theme": "palm",
+  "primaryColor": "#FF0072",
+  "lightColor": "#FF4DA6",
+  "darkColor": "#CC005A",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart"]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/network-flow",
+              "concepts/ford-fulkerson",
+              "concepts/graph-representation"
+            ]
+          },
+          {
+            "group": "Using the App",
+            "pages": [
+              "guides/input-format",
+              "guides/generating-graphs",
+              "guides/max-flow-visualization",
+              "guides/step-by-step-mode"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "API Reference",
+            "pages": [
+              "reference/generate-nodes-and-edges",
+              "reference/verify-max-flux",
+              "reference/custom-edge",
+              "reference/text-updater-node"
+            ]
+          },
+          {
+            "group": "Components",
+            "pages": [
+              "reference/components/button",
+              "reference/components/input",
+              "reference/components/textarea"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Visual network flow graph generation from JSON adjacency matrix input",
+    "Ford-Fulkerson max-flow algorithm implementation with BFS (Edmonds-Karp variant)",
+    "Step-by-step algorithm visualization with forward/backward navigation",
+    "Custom ReactFlow nodes and edges with bidirectional edge rendering",
+    "Source (s) and sink (t) node visualization with lamp metaphor for flow status",
+    "Interactive ReactFlow canvas with pan/zoom and viewport auto-centering"
+  ],
+  "publicApiSurface": [
+    "generateNodesAndEdges(data, maxFlowExpected, maxFlowInitialFlux?): { nodes, edges, graphWidth, maxFlow }",
+    "verifyMaxFlux(data, stepStop?): { maxFlow, rGraph, finished }",
+    "fordFulkerson(graph, s, t, V, stepStop?): { maxFlow, rGraph, finished }",
+    "breadthFirstSearch(rGraph, s, t, parent, V): boolean",
+    "CustomEdge component (ReactFlow custom edge with bidirectional offset support)",
+    "TextUpdaterNode component (ReactFlow custom node with source/target handles)",
+    "getSpecialPath({ sourceX, sourceY, targetX, targetY }, offset): SVG path string"
+  ]
+}
